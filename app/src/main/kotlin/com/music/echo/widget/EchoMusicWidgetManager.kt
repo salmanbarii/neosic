@@ -44,10 +44,13 @@ class EchoMusicWidgetManager @Inject constructor(
             .build()
     }
 
-    // Cache for album art to avoid reloading
+    // Cache for album art to avoid reloading and re-rounding on every refresh tick.
     private var cachedArtworkUri: String? = null
     private var cachedAlbumArt: Bitmap? = null
     private var cachedCircularAlbumArt: Bitmap? = null
+    private var cachedRoundedAlbumArt: Bitmap? = null
+    private var cachedRoundedDefaultIcon: Bitmap? = null
+    private var cachedCircularDefaultIcon: Bitmap? = null
 
     suspend fun updateWidgets(
         title: String,
@@ -60,25 +63,48 @@ class EchoMusicWidgetManager @Inject constructor(
     ) {
         val appWidgetManager = AppWidgetManager.getInstance(context)
 
-        // Use cached album art if URI hasn't changed, otherwise load new one
+        // Resolve widget registrations first so we never decode/round album art when no
+        // music or turntable widget exists anywhere on the launcher.
+        val componentName = ComponentName(context, MusicWidgetReceiver::class.java)
+        val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
+        val turntableComponentName = ComponentName(context, TurntableWidgetReceiver::class.java)
+        val turntableWidgetIds = appWidgetManager.getAppWidgetIds(turntableComponentName)
+
+        if (widgetIds.isEmpty() && turntableWidgetIds.isEmpty()) {
+            // The playlist widget (if present) still needs its lightweight state update.
+            playlistWidgetManager.updateWidgets(
+                title = title,
+                artist = artist,
+                artworkUri = artworkUri,
+                isPlaying = isPlaying,
+                isLiked = isLiked,
+                duration = duration,
+                currentPosition = currentPosition,
+            )
+            return
+        }
+
+        // Use cached album art if URI hasn't changed, otherwise load new one.
         val albumArt: Bitmap?
         val circularAlbumArt: Bitmap?
-        
+        val roundedAlbumArt: Bitmap?
+
         if (artworkUri != null && artworkUri == cachedArtworkUri && cachedAlbumArt != null) {
             albumArt = cachedAlbumArt
             circularAlbumArt = cachedCircularAlbumArt
+            roundedAlbumArt = cachedRoundedAlbumArt
         } else {
             albumArt = artworkUri?.let { loadAlbumArt(it, 300) }
+            roundedAlbumArt = albumArt?.let { getRoundedCornerBitmap(it, 48f) }
             circularAlbumArt = albumArt?.let { getCircularBitmap(it) }
             // Update cache
             cachedArtworkUri = artworkUri
             cachedAlbumArt = albumArt
+            cachedRoundedAlbumArt = roundedAlbumArt
             cachedCircularAlbumArt = circularAlbumArt
         }
 
         // Update main music player widgets
-        val componentName = ComponentName(context, MusicWidgetReceiver::class.java)
-        val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
         if (widgetIds.isNotEmpty()) {
             widgetIds.forEach { widgetId ->
                 val options = appWidgetManager.getAppWidgetOptions(widgetId)
@@ -86,7 +112,7 @@ class EchoMusicWidgetManager @Inject constructor(
                     options,
                     title,
                     artist,
-                    albumArt,
+                    roundedAlbumArt,
                     isPlaying,
                     isLiked,
                     duration,
@@ -97,8 +123,6 @@ class EchoMusicWidgetManager @Inject constructor(
         }
 
         // Update turntable widgets
-        val turntableComponentName = ComponentName(context, TurntableWidgetReceiver::class.java)
-        val turntableWidgetIds = appWidgetManager.getAppWidgetIds(turntableComponentName)
         if (turntableWidgetIds.isNotEmpty()) {
             val turntableViews = createTurntableRemoteViews(
                 circularAlbumArt,
@@ -125,7 +149,7 @@ class EchoMusicWidgetManager @Inject constructor(
         options: Bundle,
         title: String,
         artist: String,
-        albumArt: Bitmap?,
+        roundedAlbumArt: Bitmap?,
         isPlaying: Boolean,
         isLiked: Boolean,
         duration: Long,
@@ -141,15 +165,15 @@ class EchoMusicWidgetManager @Inject constructor(
         return when {
             minWidth < 180 && minHeight < 100 -> {
                 // 2x2 Compact - Only play button with album art
-                createCompactSquareRemoteViews(albumArt, isPlaying)
+                createCompactSquareRemoteViews(roundedAlbumArt, isPlaying)
             }
             minWidth >= 180 && minHeight < 100 -> {
                 // 4x1 Wide - Single row with album art, song info, like and play buttons
-                createCompactWideRemoteViews(title, artist, albumArt, isPlaying, isLiked)
+                createCompactWideRemoteViews(title, artist, roundedAlbumArt, isPlaying, isLiked)
             }
             else -> {
                 // Full layout
-                createRemoteViews(title, artist, albumArt, isPlaying, isLiked, duration, currentPosition)
+                createRemoteViews(title, artist, roundedAlbumArt, isPlaying, isLiked, duration, currentPosition)
             }
         }
     }
@@ -157,7 +181,7 @@ class EchoMusicWidgetManager @Inject constructor(
     private fun createRemoteViews(
         title: String,
         artist: String,
-        albumArt: Bitmap?,
+        roundedAlbumArt: Bitmap?,
         isPlaying: Boolean,
         isLiked: Boolean,
         duration: Long = 0,
@@ -169,9 +193,8 @@ class EchoMusicWidgetManager @Inject constructor(
         views.setTextViewText(R.id.widget_song_title, title)
         views.setTextViewText(R.id.widget_artist_name, artist)
 
-        // Set album art with rounded corners
-        if (albumArt != null) {
-            val roundedAlbumArt = getRoundedCornerBitmap(albumArt, 48f)
+        // Set album art (already rounded/cached by the caller)
+        if (roundedAlbumArt != null) {
             views.setImageViewBitmap(R.id.widget_album_art, roundedAlbumArt)
         } else {
             views.setImageViewBitmap(R.id.widget_album_art, getRoundedDefaultIcon(48f))
@@ -268,14 +291,13 @@ class EchoMusicWidgetManager @Inject constructor(
     }
 
     private fun createCompactSquareRemoteViews(
-        albumArt: Bitmap?,
+        roundedAlbumArt: Bitmap?,
         isPlaying: Boolean
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_compact_square)
 
-        // Set album art with rounded corners
-        if (albumArt != null) {
-            val roundedAlbumArt = getRoundedCornerBitmap(albumArt, 48f)
+        // Set album art (already rounded/cached by the caller)
+        if (roundedAlbumArt != null) {
             views.setImageViewBitmap(R.id.widget_compact_album_art, roundedAlbumArt)
         } else {
             views.setImageViewBitmap(R.id.widget_compact_album_art, getRoundedDefaultIcon(48f))
@@ -295,7 +317,7 @@ class EchoMusicWidgetManager @Inject constructor(
     private fun createCompactWideRemoteViews(
         title: String,
         artist: String,
-        albumArt: Bitmap?,
+        roundedAlbumArt: Bitmap?,
         isPlaying: Boolean,
         isLiked: Boolean
     ): RemoteViews {
@@ -305,9 +327,8 @@ class EchoMusicWidgetManager @Inject constructor(
         views.setTextViewText(R.id.widget_wide_song_title, title)
         views.setTextViewText(R.id.widget_wide_artist_name, artist)
 
-        // Set album art with rounded corners (48f to match 12dp at ~4x density for 48dp view)
-        if (albumArt != null) {
-            val roundedAlbumArt = getRoundedCornerBitmap(albumArt, 48f)
+        // Set album art (already rounded/cached by the caller)
+        if (roundedAlbumArt != null) {
             views.setImageViewBitmap(R.id.widget_wide_album_art, roundedAlbumArt)
         } else {
             // Create rounded default icon
@@ -359,6 +380,7 @@ class EchoMusicWidgetManager @Inject constructor(
     }
     
     private fun getCircularDefaultIcon(): Bitmap {
+        cachedCircularDefaultIcon?.let { return it }
         // Load the custom turntable default art drawable and convert to bitmap
         val drawable = context.getDrawable(R.drawable.widget_turntable_default_art)!!
         val size = 300
@@ -366,10 +388,14 @@ class EchoMusicWidgetManager @Inject constructor(
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, size, size)
         drawable.draw(canvas)
+        cachedCircularDefaultIcon = bitmap
         return bitmap
     }
     
     private fun getRoundedDefaultIcon(cornerRadius: Float): Bitmap {
+        if (cornerRadius == 48f) {
+            cachedRoundedDefaultIcon?.let { return it }
+        }
         // Get the launcher icon and make it rounded
         val drawable = context.packageManager.getApplicationIcon(context.packageName)
         val size = 300
@@ -377,7 +403,9 @@ class EchoMusicWidgetManager @Inject constructor(
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, size, size)
         drawable.draw(canvas)
-        return getRoundedCornerBitmap(bitmap, cornerRadius)
+        val rounded = getRoundedCornerBitmap(bitmap, cornerRadius)
+        if (cornerRadius == 48f) cachedRoundedDefaultIcon = rounded
+        return rounded
     }
 
     private fun getOpenAppIntent(): PendingIntent {

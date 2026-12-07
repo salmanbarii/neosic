@@ -223,6 +223,14 @@ widget/         Home-screen widget
 - Shimmer loading placeholders (`ui/component/shimmer/`, `libs.shimmer`) are
   the standard loading-state pattern — use them for new async-loading UI
   instead of spinners.
+- **Compose stability:** immutable model classes that live in modules without a
+  Compose dependency (e.g. `:innertube`'s `YTItem` hierarchy) are listed in the
+  root `compose_stability_config.conf`, wired via
+  `composeCompiler { stabilityConfigurationFiles.add(...) }` in
+  `app/build.gradle.kts`. This lets Compose skip unchanged list items during
+  scroll. When adding a new cross-module immutable list model, add its
+  fully-qualified class name there (one per line, no comments) or it will be
+  treated as unstable and force recompositions.
 
 ## Commit message format (required)
 

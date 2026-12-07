@@ -186,6 +186,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -350,6 +352,11 @@ class MusicService :
 
     private var scope = CoroutineScope(Dispatchers.Main) + Job()
 
+    // Serialized off-main scope used for best-effort queue/player-state persistence.
+    // A single parallel worker guarantees two saves never write the same file at once,
+    // and keeping it off the main thread prevents blocking the UI during large queues.
+    private val diskScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+
     private val binder = MusicBinder()
 
     inner class MusicBinder : Binder() {
@@ -439,6 +446,7 @@ class MusicService :
 
     private val playerSilenceProcessors = HashMap<Player, SilenceDetectorAudioProcessor>()
     private val playerDuckProcessors = HashMap<Player, AutomixDuckAudioProcessor>()
+    private val playerEqualizerProcessors = HashMap<Player, CustomEqualizerAudioProcessor>()
 
 
     private val instantSilenceSkipEnabled = MutableStateFlow(false)
@@ -1123,6 +1131,7 @@ class MusicService :
 
         playerSilenceProcessors[player] = silenceProcessor
         playerDuckProcessors[player] = duckProcessor
+        playerEqualizerProcessors[player] = eqProcessor
 
         player.apply {
                 runBlocking {
@@ -3172,7 +3181,9 @@ class MusicService :
         }
 
         try {
-            
+            // ExoPlayer state must be read on the app (main) thread, but the expensive
+            // Java serialization + disk writes are dispatched to a single-threaded IO scope
+            // so a large queue can never block the UI thread and trigger an ANR.
             val persistQueue = currentQueue.toPersistQueue(
                 title = queueTitle,
                 items = player.mediaItems.mapNotNull { it.metadata },
@@ -3188,7 +3199,6 @@ class MusicService :
                     position = 0,
                 )
 
-            
             val persistPlayerState = PersistPlayerState(
                 playWhenReady = player.playWhenReady,
                 repeatMode = player.repeatMode,
@@ -3199,40 +3209,8 @@ class MusicService :
                 playbackState = player.playbackState
             )
 
-            runCatching {
-                filesDir.resolve(PERSISTENT_QUEUE_FILE).outputStream().use { fos ->
-                    ObjectOutputStream(fos).use { oos ->
-                        oos.writeObject(persistQueue)
-                    }
-                }
-                Timber.tag(TAG).d("Queue saved successfully")
-            }.onFailure {
-                Timber.tag(TAG).e(it, "Failed to save queue")
-                reportException(it)
-            }
-
-            runCatching {
-            filesDir.resolve(PERSISTENT_AUTOMIX_FILE).outputStream().use { fos ->
-                ObjectOutputStream(fos).use { oos ->
-                        oos.writeObject(persistAutomix)
-                    }
-                }
-                Timber.tag(TAG).d("Automix saved successfully")
-            }.onFailure {
-                Timber.tag(TAG).e(it, "Failed to save automix")
-                reportException(it)
-            }
-
-            runCatching {
-                filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).outputStream().use { fos ->
-                    ObjectOutputStream(fos).use { oos ->
-                        oos.writeObject(persistPlayerState)
-                    }
-                }
-                Timber.tag(TAG).d("Player state saved successfully")
-            }.onFailure {
-                Timber.tag(TAG).e(it, "Failed to save player state")
-                reportException(it)
+            diskScope.launch {
+                writeQueueToDisk(persistQueue, persistAutomix, persistPlayerState)
             }
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error during queue save operation")
@@ -3240,8 +3218,68 @@ class MusicService :
         }
     }
 
+    private fun writeQueueToDisk(
+        persistQueue: PersistQueue,
+        persistAutomix: PersistQueue,
+        persistPlayerState: PersistPlayerState,
+    ) {
+        runCatching {
+            filesDir.resolve(PERSISTENT_QUEUE_FILE).outputStream().use { fos ->
+                ObjectOutputStream(fos).use { oos ->
+                    oos.writeObject(persistQueue)
+                }
+            }
+        }.onFailure {
+            Timber.tag(TAG).e(it, "Failed to save queue")
+            reportException(it)
+        }
+
+        runCatching {
+            filesDir.resolve(PERSISTENT_AUTOMIX_FILE).outputStream().use { fos ->
+                ObjectOutputStream(fos).use { oos ->
+                    oos.writeObject(persistAutomix)
+                }
+            }
+        }.onFailure {
+            Timber.tag(TAG).e(it, "Failed to save automix")
+            reportException(it)
+        }
+
+        runCatching {
+            filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).outputStream().use { fos ->
+                ObjectOutputStream(fos).use { oos ->
+                    oos.writeObject(persistPlayerState)
+                }
+            }
+        }.onFailure {
+            Timber.tag(TAG).e(it, "Failed to save player state")
+            reportException(it)
+        }
+    }
+
     override fun onDestroy() {
         isRunning = false
+        // Cancel every periodic job and collector first. Leaving them alive kept them
+        // running against a released player and retained the service for the whole
+        // process lifetime; on service restarts the old 10s/30s save loops and the 200ms
+        // widget loop kept firing alongside new ones, which caused long-session ANRs.
+        scope.cancel()
+        scrobbleManager?.destroy()
+        if (::sleepTimer.isInitialized) {
+            try {
+                sleepTimer.clear()
+            } catch (e: Exception) {
+                Timber.tag(TAG).d(e, "Failed to clear sleep timer on destroy")
+            }
+        }
+        stopWidgetUpdates()
+        crossfadeTriggerJob?.cancel()
+        crossfadeJob?.cancel()
+        preloadJob?.cancel()
+        silenceSkipJob?.cancel()
+        failedSongsClearJob?.cancel()
+        retryJob?.cancel()
+        discordUpdateJob?.cancel()
         releasePrebuffered()
 
         try {
@@ -3269,10 +3307,11 @@ class MusicService :
         mediaSession.release()
         player.removeListener(this)
         player.removeListener(sleepTimer)
-        playerSilenceProcessors.remove(player)
-        
-        
-        
+        releasePlayerProcessors(player)
+        playerSilenceProcessors.clear()
+        playerDuckProcessors.clear()
+        playerEqualizerProcessors.values.forEach { equalizerService.removeAudioProcessor(it) }
+        playerEqualizerProcessors.clear()
         player.release()
         discordUpdateJob?.cancel()
         super.onDestroy()
@@ -3340,8 +3379,13 @@ class MusicService :
     }
 
     
+    private var widgetUiJob: Job? = null
+
     private fun updateWidgetUI(isPlaying: Boolean) {
-        scope.launch {
+        // Coalesce: cancel any in-flight refresh so repeated calls can't pile up on the
+        // main thread. The heavyweight RemoteViews/bitmap work lives in the widget manager.
+        widgetUiJob?.cancel()
+        widgetUiJob = scope.launch {
             try {
                 val songData = currentSong.value
                 val song = songData?.song
@@ -3373,7 +3417,10 @@ class MusicService :
                 if (player.isPlaying) {
                     updateWidgetUI(true)
                 }
-                delay(200)
+                // Widgets cannot animate faster than ~1 fps; refreshing every 200 ms
+                // rebuilt RemoteViews + 300x300 bitmaps on the main thread 5x/second for
+                // the whole session, which contributed heavily to long-session ANRs.
+                delay(1000)
             }
         }
     }
@@ -3381,6 +3428,8 @@ class MusicService :
     private fun stopWidgetUpdates() {
         widgetUpdateJob?.cancel()
         widgetUpdateJob = null
+        widgetUiJob?.cancel()
+        widgetUiJob = null
     }
 
     private fun shareSong() {
@@ -3799,11 +3848,22 @@ class MusicService :
         return current.albumTitle != null && current.albumTitle == next.albumTitle
     }
 
+    /**
+     * Drops every audio-processor reference held for [p]. Called whenever an ExoPlayer
+     * instance is released (prebuffer, crossfade fade-out, service teardown) so the maps
+     * don't retain released players and their native/direct buffers over long sessions.
+     */
+    private fun releasePlayerProcessors(p: Player?) {
+        if (p == null) return
+        playerDuckProcessors.remove(p)
+        playerSilenceProcessors.remove(p)
+        playerEqualizerProcessors.remove(p)?.let { equalizerService.removeAudioProcessor(it) }
+    }
+
     private fun releasePrebuffered() {
         val pb = prebuffered ?: return
         prebuffered = null
-        playerDuckProcessors.remove(pb.player)
-        playerSilenceProcessors.remove(pb.player)
+        releasePlayerProcessors(pb.player)
         try {
             pb.player.removeListener(secondaryPlayerListener)
             pb.player.stop()
@@ -3856,8 +3916,10 @@ class MusicService :
     private fun startCrossfade(plan: AutomixPlan? = null) {
         if (isCrossfading.value) return
 
-        val savedRepeatMode = runBlocking { dataStore.get(RepeatModeKey, REPEAT_MODE_OFF) }
-        val savedShuffleEnabled = runBlocking { dataStore.get(ShuffleModeKey, false) }
+        // Use the cached preference values (kept in sync by collectors) rather than
+        // runBlocking DataStore reads, which would block the main thread mid-fade.
+        val savedRepeatMode = cachedRepeatMode
+        val savedShuffleEnabled = cachedShuffleEnabled
 
         val targetIndex = if (savedRepeatMode == REPEAT_MODE_ONE) {
             player.currentMediaItemIndex
@@ -4091,7 +4153,7 @@ class MusicService :
         } finally {
             fadingLoudnessEnhancer = null
         }
-        fadingPlayer?.let { playerDuckProcessors.remove(it) }
+        releasePlayerProcessors(fadingPlayer)
         fadingPlayer?.stop()
         fadingPlayer?.clearMediaItems()
         fadingPlayer?.release()

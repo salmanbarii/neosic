@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
@@ -83,6 +84,11 @@ fun ArtistItemsScreen(
     val title by viewModel.title.collectAsState()
     val itemsPage by viewModel.itemsPage.collectAsState()
 
+    // De-duplicate once per page instead of twice per item on every recomposition.
+    val distinctItems = remember(itemsPage) {
+        itemsPage?.items.orEmpty().distinctBy { it.id }
+    }
+
     LaunchedEffect(lazyListState) {
         snapshotFlow {
             lazyListState.layoutInfo.visibleItemsInfo.any { it.key == "loading" }
@@ -117,7 +123,7 @@ fun ArtistItemsScreen(
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
         ) {
             itemsIndexed(
-                items = itemsPage?.items.orEmpty().distinctBy { it.id },
+                items = distinctItems,
                 key = { _, it -> it.id },
             ) { index, item ->
                 YouTubeListItem(
@@ -129,7 +135,7 @@ fun ArtistItemsScreen(
                         else -> false
                     },
                     isPlaying = isPlaying,
-                    shape = listItemShape(index, itemsPage?.items.orEmpty().distinctBy { it.id }.size),
+                    shape = listItemShape(index, distinctItems.size),
                     trailingContent = {
                         IconButton(
                             onClick = {
@@ -213,7 +219,7 @@ fun ArtistItemsScreen(
             contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
         ) {
             items(
-                items = itemsPage?.items.orEmpty().distinctBy { it.id },
+                items = distinctItems,
                 key = { it.id }
             ) { item ->
                 YouTubeGridItem(

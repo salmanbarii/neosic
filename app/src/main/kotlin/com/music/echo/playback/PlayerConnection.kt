@@ -40,6 +40,7 @@ import echo.music.iad1tya.models.SponsorBlockSegment
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerConnection(
@@ -76,6 +77,12 @@ class PlayerConnection(
     
     private val isPlayerInitialized = MutableStateFlow(service.isPlayerReady.value)
 
+    // Track init collectors so [dispose] can actually stop them. Previously these outlived
+    // the connection (MainActivity re-binds on every onStart), so each background/
+    // foreground cycle leaked a collector that reacted to every player change.
+    private var readinessJob: Job? = null
+    private var playerFlowJob: Job? = null
+
     val playbackState: MutableStateFlow<Int>
     private val playWhenReady: MutableStateFlow<Boolean>
     val isPlaying: kotlinx.coroutines.flow.StateFlow<Boolean>
@@ -104,7 +111,7 @@ class PlayerConnection(
         )
         
         
-        scope.launch {
+        readinessJob = scope.launch {
             playerReadinessFlow.collect { ready ->
                 isPlayerInitialized.value = ready
                 if (ready) {
@@ -180,7 +187,7 @@ class PlayerConnection(
     init {
         try {
             
-            scope.launch {
+            playerFlowJob = scope.launch {
                 service.playerFlow.collect { newPlayer ->
                     if (newPlayer != null && newPlayer != attachedPlayer) {
                         updateAttachedPlayer(newPlayer)
@@ -511,7 +518,7 @@ class PlayerConnection(
             }
 
             launch {
-                while (true) {
+                while (isActive) {
                     if (player.isPlaying) {
                         val currentSegments = sponsorBlockSegments.value
                         if (currentSegments.isNotEmpty()) {
@@ -534,6 +541,11 @@ class PlayerConnection(
     fun dispose() {
         try {
             sponsorBlockJob?.cancel()
+            sponsorBlockJob = null
+            readinessJob?.cancel()
+            readinessJob = null
+            playerFlowJob?.cancel()
+            playerFlowJob = null
             attachedPlayer?.removeListener(this)
             attachedPlayer = null
             Timber.tag(TAG).d("PlayerConnection disposed successfully")

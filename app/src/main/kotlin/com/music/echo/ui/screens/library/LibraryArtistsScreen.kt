@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -215,6 +216,9 @@ fun LibraryArtistsScreen(
         }
     }
 
+    // De-dupe once per data change instead of on every recomposition of both branches.
+    val distinctArtists = remember(artists) { artists.distinctBy { it.id } }
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -250,7 +254,7 @@ fun LibraryArtistsScreen(
                         }
 
                         items(
-                            items = artists.distinctBy { it.id },
+                            items = distinctArtists,
                             key = { it.id },
                             contentType = { CONTENT_TYPE_ARTIST },
                         ) { artist ->
@@ -302,7 +306,7 @@ fun LibraryArtistsScreen(
                         }
 
                         items(
-                            items = artists.distinctBy { it.id },
+                            items = distinctArtists,
                             key = { it.id },
                             contentType = { CONTENT_TYPE_ARTIST },
                         ) { artist ->

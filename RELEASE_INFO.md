@@ -2,7 +2,22 @@
 
 This document tracks all available releases for Echo Music. 
 
-## [v1.2.2] - 2026-08-28 (Latest)
+## [v1.2.4] - 2026-12-07 (Latest)
+[Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.2.4)
+
+**Performance & Stability**
+- Fixed UI lag, sluggishness, and stutter when scrolling fast through list-heavy screens
+  (Home, Library, Search, Album, Artist, and Playlist) — sorting/filtering is now memoized,
+  list models are marked stable for Compose skipping, and redundant per-item work was removed.
+- Fixed an "app not responding" (ANR) followed by a crash that could occur during long
+  playback sessions (roughly 30–60 minutes). Queue/player-state persistence no longer does
+  blocking disk writes on the main thread, leaked per-session background jobs are now
+  cancelled when the player service is torn down, and released crossfade/equalizer audio
+  processors are no longer retained.
+- Reduced playback-time overhead: widget refreshes were changed from 5×/second to once per
+  second with cached bitmaps, and preference reads no longer block the main thread mid-crossfade.
+
+## [v1.2.2] - 2026-08-28
 [Download on GitHub](https://github.com/EchoMusicApp/Echo-Music/releases/tag/v1.2.2)
 
 **Bug Fixes**

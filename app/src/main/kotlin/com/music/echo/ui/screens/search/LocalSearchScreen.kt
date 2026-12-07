@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -104,6 +106,12 @@ fun LocalSearchScreen(
     val configuration = LocalWindowInfo.current
     val isLandscape = configuration.containerSize.width > configuration.containerSize.height
 
+    // De-dupe every result bucket once per result change instead of on every recomposition,
+    // and use itemsIndexed below to avoid an O(n) indexOfFirst per item.
+    val distinctResultItems = remember(result) {
+        result.map.mapValues { (_, items) -> items.distinctBy { it.id } }
+    }
+
     LazyColumn(
         state = lazyListState,
         contentPadding = LocalPlayerAwareWindowInsets.current
@@ -174,18 +182,19 @@ fun LocalSearchScreen(
                 }
             }
 
-            items(
-                items = items.distinctBy { it.id },
-                key = { it.id },
-                contentType = { CONTENT_TYPE_LIST },
-            ) { item ->
+            val distinctItems = distinctResultItems[filter].orEmpty()
+            itemsIndexed(
+                items = distinctItems,
+                key = { _, it -> it.id },
+                contentType = { _, _ -> CONTENT_TYPE_LIST },
+            ) { index, item ->
                 when (item) {
                     is Song -> SongListItem(
                         song = item,
                         showInLibraryIcon = true,
                         isActive = item.id == mediaMetadata?.id,
                         isPlaying = isPlaying,
-                        shape = listItemShape(items.indexOfFirst { it.id == item.id }, items.size),
+                        shape = listItemShape(index, distinctItems.size),
                         trailingContent = {
                             IconButton(
                                 onClick = {

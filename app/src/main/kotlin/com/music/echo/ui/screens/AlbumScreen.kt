@@ -612,14 +612,17 @@ fun AlbumScreen(
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
 
-                        ExpandableText(
-                            text = description ?: staticDescription,
-                            runs = descriptionRuns?.map {
+                        val linkRuns = remember(descriptionRuns) {
+                            descriptionRuns?.map {
                                 LinkSegment(
                                     text = it.text,
                                     url = it.navigationEndpoint?.urlEndpoint?.url
                                 )
-                            },
+                            }
+                        }
+                        ExpandableText(
+                            text = description ?: staticDescription,
+                            runs = linkRuns,
                             collapsedMaxLines = 3
                         )
                     }

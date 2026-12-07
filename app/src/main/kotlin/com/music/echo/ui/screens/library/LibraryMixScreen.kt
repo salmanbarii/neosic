@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -186,8 +187,9 @@ fun LibraryMixScreen(
     val artist = viewModel.artists.collectAsState()
     val playlist = viewModel.playlists.collectAsState()
 
-    val collator = Collator.getInstance(Locale.getDefault())
-    collator.strength = Collator.PRIMARY
+    val collator = remember {
+        Collator.getInstance(Locale.getDefault()).apply { strength = Collator.PRIMARY }
+    }
 
     fun <T> List<T>.sortItems(): List<T> {
         return when (sortType) {
@@ -225,11 +227,13 @@ fun LibraryMixScreen(
         }.reversed(sortDescending)
     }
 
-    val sortedPlaylists = playlist.value.sortItems()
-    val pinnedPlaylists = sortedPlaylists.filter { it.playlist.isPinned }
-    val otherPlaylists = sortedPlaylists.filterNot { it.playlist.isPinned }
-    val sortedArtists = artist.value.sortItems()
-    val sortedAlbums = albums.value.sortItems()
+    // Sorting is O(n log n) and was previously re-run on every recomposition (play/pause,
+    // track change, selection). Memoize on the actual list + sort state instead.
+    val sortedPlaylists = remember(playlist.value, sortType, sortDescending) { playlist.value.sortItems() }
+    val pinnedPlaylists = remember(sortedPlaylists) { sortedPlaylists.filter { it.playlist.isPinned } }
+    val otherPlaylists = remember(sortedPlaylists) { sortedPlaylists.filterNot { it.playlist.isPinned } }
+    val sortedArtists = remember(artist.value, sortType, sortDescending) { artist.value.sortItems() }
+    val sortedAlbums = remember(albums.value, sortType, sortDescending) { albums.value.sortItems() }
 
     val coroutineScope = rememberCoroutineScope()
 

@@ -263,6 +263,11 @@ class MainActivity : ComponentActivity() {
     private val serviceConnection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
             if (service is MusicBinder) {
+                // Dispose any previous connection before replacing it. onStop() unbinds but
+                // Android does not invoke onServiceDisconnected() for a plain unbind, so
+                // re-binding on the next onStart() would otherwise leak the old connection's
+                // collectors/listeners and SponsorBlock polling for the Activity's lifetime.
+                playerConnection?.dispose()
                 try {
                     playerConnection = PlayerConnection(this@MainActivity, service, database, lifecycleScope)
                     Timber.tag("MainActivity").d("PlayerConnection created successfully")

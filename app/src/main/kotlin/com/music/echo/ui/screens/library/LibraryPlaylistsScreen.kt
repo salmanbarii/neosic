@@ -247,6 +247,9 @@ fun LibraryPlaylistsScreen(
         }
     }
 
+    // De-dupe once per data change instead of on every recomposition of both branches.
+    val distinctPlaylists = remember(playlists) { playlists.distinctBy { it.id } }
+
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -353,7 +356,7 @@ fun LibraryPlaylistsScreen(
                         }
 
                         items(
-                            items = playlists.distinctBy { it.id },
+                            items = distinctPlaylists,
                             key = { it.id },
                             contentType = { CONTENT_TYPE_PLAYLIST },
                         ) { playlist ->
@@ -479,7 +482,7 @@ fun LibraryPlaylistsScreen(
                         }
 
                         items(
-                            items = playlists.distinctBy { it.id },
+                            items = distinctPlaylists,
                             key = { it.id },
                             contentType = { CONTENT_TYPE_PLAYLIST },
                         ) { playlist ->

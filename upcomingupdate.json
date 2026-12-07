@@ -14,6 +14,8 @@
       "Added Android Auto support (PR #244)"
     ],
     "bug_fixes": [
+      "Fixed long-session ANR/crash during extended playback (30–60 min): queue persistence no longer blocks the main thread, periodic service jobs are cancelled on teardown, and released crossfade/equalizer audio processors are no longer leaked",
+      "Fixed scroll jank/sluggishness on list-heavy screens (Home, Library, Search, Album, Artist, Playlist): memoized sorting/filtering, stable list models, and removed redundant per-item work",
       "Fixed #252: Lyrics Provider Priority Not Respected",
       "Fixed #242: Playlist Sorting Broken",
       "Fixed #263: App crash when opening the Equalizer",

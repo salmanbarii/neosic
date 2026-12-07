@@ -381,6 +381,11 @@ fun OnlineSearchResult(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            // De-dupe once per page instead of twice per item on every recomposition.
+            val distinctFilteredItems = remember(itemsPage) {
+                itemsPage?.items.orEmpty().distinctBy { it.id }
+            }
+
             LazyColumn(
                 state = lazyListState,
                 contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Bottom).asPaddingValues(),
@@ -410,10 +415,10 @@ fun OnlineSearchResult(
                     }
                 } else {
                     itemsIndexed(
-                        items = itemsPage?.items.orEmpty().distinctBy { it.id },
+                        items = distinctFilteredItems,
                         key = { _, it -> "filtered_${it.id}" },
                     ) { index, item ->
-                        ytItemContent(item, index, itemsPage?.items.orEmpty().distinctBy { it.id }.size)
+                        ytItemContent(item, index, distinctFilteredItems.size)
                     }
 
                     if (itemsPage?.continuation != null) {
