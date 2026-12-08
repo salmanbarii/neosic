@@ -117,9 +117,9 @@ fun SettingsScreen(
     if (matches("echo connect", "sync", "desktop", "pair")) {
       add(
         Material3SettingsItem(
-          isHighlighted = (highlightKey == "Echo Connect"),
+          isHighlighted = (highlightKey == "Neosic Connect"),
           icon = painterResource(R.drawable.ic_echo_connect),
-          title = { Text("Echo Connect") },
+          title = { Text("Neosic Connect") },
           description = { Text("Pair with Desktop, sync account, playlists & playback") },
           onClick = { navController.navigate("settings/echo_connect") },
         ),
@@ -150,7 +150,7 @@ fun SettingsScreen(
       add(
         Material3SettingsItem(
           icon = painterResource(R.drawable.ic_echo_wrapped),
-          title = { Text("Echo Wrapped") },
+          title = { Text("Neosic Wrapped") },
           description = { Text("Your year in sound & personal music recap") },
           onClick = { navController.navigate("wrapped") },
         ),

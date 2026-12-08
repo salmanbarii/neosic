@@ -1491,10 +1491,10 @@ fun PlayerSettings(
           ),
           Material3SettingsItem(
             icon = painterResource(R.drawable.cast_tv),
-            title = { Text("Echo Connect (LAN Sync)") },
+            title = { Text("Neosic Connect (LAN Sync)") },
             description = {
               Text(
-                "Discover Echo Music Desktop on your Wi-Fi for playback handoff, remote control, and podcast sync",
+                "Discover Neosic Desktop on your Wi-Fi for playback handoff, remote control, and podcast sync",
               )
             },
             trailingContent = {

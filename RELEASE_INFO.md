@@ -1,8 +1,26 @@
-# Echo Music Releases
+# Neosic Releases
 
-This document tracks all available releases for Echo Music. 
+This document tracks all available releases for Neosic. 
 
-## [v1.2.4] - 2026-12-07 (Latest)
+## [v1.4.11] - 2026-12-08 (Latest)
+[Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.4.11)
+
+Merged the latest upstream Echo Music codebase (v1.4.11, 718 commits ahead of the previous
+v1.2.3.1 base) into Neosic, keeping all Neosic branding — app name, `com.neosic.music`
+application id, icons, colours and user-facing strings.
+
+**New features (from upstream)**
+- Local Taste Engine: offline, account-free recommendations with taste-mix generation.
+- Music Flow: full-screen vertical swipe discovery with like/playlist/share/lyrics actions.
+- Android Auto improvements: browsable Home shelves, artwork, and reliable playback resumption.
+- Spotify import/session reliability fixes, plus "Echo Connect" LAN sync, Music DNA,
+  lossless/hi-res pipelines, USB DAC support and a Material 3 Expressive redesign.
+
+**Build**
+- Added upstream modules `:usbaudio`, `:metadata`, `:dsp-core`, `:audio-dsp` and `:domain`.
+- Startup OTA update checks remain disabled by design (updates are manual).
+
+## [v1.2.4] - 2026-12-07
 [Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.2.4)
 
 **Performance & Stability**
@@ -18,7 +36,7 @@ This document tracks all available releases for Echo Music.
   second with cached bitmaps, and preference reads no longer block the main thread mid-crossfade.
 
 ## [v1.2.2] - 2026-08-28
-[Download on GitHub](https://github.com/EchoMusicApp/Echo-Music/releases/tag/v1.2.2)
+[Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.2.2)
 
 **Bug Fixes**
 - Fixed a crash that occurred when adding a song to a playlist, album, or artist before it was fully loaded.
@@ -33,9 +51,9 @@ This document tracks all available releases for Echo Music.
 - Updated select app components to their latest stable versions for improved reliability.
 
 ## [v1.2.1] - 2026-08-28
-[Download on GitHub](https://github.com/EchoMusicApp/Echo-Music/releases/tag/v1.2.1)
+[Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.2.1)
 
-I am pleased to announce the initial release of the updated Echo Music repository.
+I am pleased to announce the initial release of the updated Neosic repository.
 
 Recently, the project was subjected to a legal takedown notice. Since then, I have taken all necessary actions and made the required adjustments to the codebase and documentation to ensure full legal compliance. 
 

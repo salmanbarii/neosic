@@ -19,7 +19,7 @@ plugins {
 
 // vivo OriginOS Atomic Island only shows apps whose package name is on a list hardcoded in
 // com.vivo.musicwidgetmix. Build with -PvivoIslandPackage=<listed package> (for example
-// com.spotify.music, tested on OriginOS 7 / India) to install Echo under that package.
+// com.spotify.music, tested on OriginOS 7 / India) to install Neosic under that package.
 val vivoIslandPackage = project.findProperty("vivoIslandPackage")?.toString()?.takeIf { it.isNotBlank() }
 
 // google-services.json only matches the default package, so skip Firebase for vivo builds.
@@ -36,7 +36,7 @@ android {
   ndkVersion = "28.2.13676358"
 
   defaultConfig {
-    applicationId = vivoIslandPackage ?: "echo.music.iad1tya"
+    applicationId = vivoIslandPackage ?: "com.neosic.music"
     minSdk = 26
     targetSdk = 36
     versionCode = 172

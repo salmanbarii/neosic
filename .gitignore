@@ -40,5 +40,5 @@ BitChord-main/
 ArchiveTune-main/
 PixelMusic-main/
 
-# Local source archive (never commit)
-*neosic*source*.zip
+# Local source archives (never commit)
+*-source-v*.zip

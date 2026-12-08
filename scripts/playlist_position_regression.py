@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Focused regression for the #861 insertion-position fix (Echo Music).
+"""Focused regression for the #861 insertion-position fix (Neosic).
 
 Consumes ACTUAL production artifacts from the current checkout:
   - the playlist_song_map CREATE TABLE (extracted verbatim from MusicDatabase.kt)
@@ -21,7 +21,7 @@ import re, sqlite3, sys, pathlib
 SCRIPT_DIR = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else SCRIPT_DIR.parent
 if not (ROOT / "core/src/main/kotlin/echo/music/iad1tya/db/DatabaseDao.kt").is_file():
-    sys.exit(f"error: {ROOT} does not look like an Echo-Music checkout (pass REPO_ROOT)")
+    sys.exit(f"error: {ROOT} does not look like an neosic checkout (pass REPO_ROOT)")
 DB = (ROOT / "core/src/main/kotlin/echo/music/iad1tya/db/MusicDatabase.kt").read_text()
 DAO = (ROOT / "core/src/main/kotlin/echo/music/iad1tya/db/DatabaseDao.kt").read_text()
 
