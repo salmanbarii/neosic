@@ -1,20 +1,20 @@
 package echo.music.iad1tya.ui.screens.settings
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -28,310 +28,216 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import android.content.Intent
-import android.net.Uri
 import androidx.navigation.NavController
+import echo.music.iad1tya.BuildConfig
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
+import echo.music.iad1tya.echomusic.component.UpdateInfoDialog
+import echo.music.iad1tya.echomusic.updater.autoClearOldApks
+import echo.music.iad1tya.echomusic.updater.getAutoUpdateCheckSetting
+import echo.music.iad1tya.echomusic.updater.getBetaUpdatesSetting
+import echo.music.iad1tya.echomusic.updater.getDownloadedApkCount
+import echo.music.iad1tya.echomusic.updater.getUpdateAvailableState
+import echo.music.iad1tya.echomusic.updater.getUpdateNotificationsSetting
 import echo.music.iad1tya.ui.component.IconButton
 import echo.music.iad1tya.ui.component.Material3SettingsGroup
 import echo.music.iad1tya.ui.component.Material3SettingsItem
-import echo.music.iad1tya.echomusic.component.UpdateInfoDialog
 import echo.music.iad1tya.ui.utils.backToMain
-import echo.music.iad1tya.echomusic.updater.getAutoUpdateCheckSetting
-import echo.music.iad1tya.echomusic.updater.saveAutoUpdateCheckSetting
-import echo.music.iad1tya.echomusic.updater.getUpdateAvailableState
-import echo.music.iad1tya.echomusic.updater.saveUpdateAvailableState
-import echo.music.iad1tya.echomusic.updater.getUpdateNotificationsSetting
-import echo.music.iad1tya.echomusic.updater.saveUpdateNotificationsSetting
-import android.widget.Toast
-import androidx.compose.ui.res.pluralStringResource
-import echo.music.iad1tya.echomusic.updater.getDownloadedApkCount
-import echo.music.iad1tya.echomusic.updater.clearDownloadedApks
-import echo.music.iad1tya.echomusic.updater.getBetaUpdatesSetting
-import echo.music.iad1tya.echomusic.updater.saveBetaUpdatesSetting
-import echo.music.iad1tya.echomusic.updater.autoClearOldApks
-import androidx.compose.material3.MaterialTheme
-import echo.music.iad1tya.BuildConfig
+import echo.music.iad1tya.ui.utils.parseMarkdownToSections
+import echo.music.iad1tya.ui.utils.parseSimpleMarkdown
+import echo.music.iad1tya.ui.utils.safeOpenUri
 import org.json.JSONObject
 
-data class UpcomingUpdateData(
-    val version: String,
-    val releaseDate: String,
-    val features: List<String>,
-    val bugFixes: List<String>,
-    val contributors: List<String>
-)
-
-
+/**
+ * Settings screen for managing app updates, checking for new releases, and displaying the latest
+ * release notes ("What's New").
+ *
+ * @param navController Navigation controller for screen transitions.
+ * @param scrollBehavior Top app bar scroll behavior.
+ * @param highlightKey Optional key to highlight a specific settings item.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UpdateSettings(
-    navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior, highlightKey: String? = null) {
-    val scrollState = androidx.compose.foundation.rememberScrollState()
+  navController: NavController,
+  scrollBehavior: TopAppBarScrollBehavior,
+  highlightKey: String? = null,
+) {
+  val scrollState = androidx.compose.foundation.rememberScrollState()
 
-    val context = LocalContext.current
-    var autoUpdateEnabled by remember { mutableStateOf(getAutoUpdateCheckSetting(context)) }
-    var updateNotificationsEnabled by remember { mutableStateOf(getUpdateNotificationsSetting(context)) }
-    var betaUpdatesEnabled by remember { mutableStateOf(getBetaUpdatesSetting(context)) }
-    val isUpdateAvailable = getUpdateAvailableState(context) && autoUpdateEnabled
-    var apkCount by remember { mutableStateOf(getDownloadedApkCount(context)) }
-    var showInfoDialog by remember { mutableStateOf(false) }
+  val context = LocalContext.current
+  var autoUpdateEnabled by remember { mutableStateOf(getAutoUpdateCheckSetting(context)) }
+  var updateNotificationsEnabled by remember {
+    mutableStateOf(getUpdateNotificationsSetting(context))
+  }
+  var betaUpdatesEnabled by remember { mutableStateOf(getBetaUpdatesSetting(context)) }
+  val isUpdateAvailable = getUpdateAvailableState(context) && autoUpdateEnabled
+  var apkCount by remember { mutableStateOf(getDownloadedApkCount(context)) }
+  var showInfoDialog by remember { mutableStateOf(false) }
+  var releaseNotes by remember { mutableStateOf<String?>(null) }
 
-    var upcomingUpdate by remember { mutableStateOf<UpcomingUpdateData?>(null) }
-    var isLoadingUpcoming by remember { mutableStateOf(false) }
-    var showUpcomingDialog by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    autoClearOldApks(context)
+    apkCount = getDownloadedApkCount(context)
 
-    LaunchedEffect(Unit) {
-        autoClearOldApks(context)
-        apkCount = getDownloadedApkCount(context)
-
-        isLoadingUpcoming = true
-        try {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val text = java.net.URL("https://raw.githubusercontent.com/EchoMusicApp/Echo-Music/main/upcomingupdate.json?t=${System.currentTimeMillis()}").readText()
-                val parsed = org.json.JSONObject(text).getJSONObject("upcoming_update")
-                val features = mutableListOf<String>()
-                val fArray = parsed.optJSONArray("features")
-                if (fArray != null) for (i in 0 until fArray.length()) features.add(fArray.getString(i))
-                
-                val bugs = mutableListOf<String>()
-                val bArray = parsed.optJSONArray("bug_fixes")
-                if (bArray != null) for (i in 0 until bArray.length()) bugs.add(bArray.getString(i))
-                
-                val contribs = mutableListOf<String>()
-                val cArray = parsed.optJSONArray("contributors")
-                if (cArray != null) for (i in 0 until cArray.length()) contribs.add(cArray.getString(i))
-                
-                upcomingUpdate = UpcomingUpdateData(
-                    version = parsed.optString("version", "Next Release"),
-                    releaseDate = parsed.optString("release_date", "TBD"),
-                    features = features,
-                    bugFixes = bugs,
-                    contributors = contribs
-                )
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        } finally {
-            isLoadingUpcoming = false
-        }
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+      try {
+        val url =
+          java.net.URL("https://api.github.com/repos/EchoMusicApp/Echo-Music/releases/latest")
+        val json = url.openStream().bufferedReader().use { it.readText() }
+        val targetRelease = JSONObject(json)
+        releaseNotes = targetRelease.getString("body")
+      } catch (e: Exception) {
+        e.printStackTrace()
+      }
     }
+  }
 
-    if (showInfoDialog) {
-        UpdateInfoDialog(onDismiss = { showInfoDialog = false })
-    }
+  if (showInfoDialog) {
+    UpdateInfoDialog(onDismiss = { showInfoDialog = false })
+  }
 
-    Column(
-        Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal))
-            .verticalScroll(scrollState)
-            .padding(horizontal = 16.dp),
-    ) {
-        Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top)))
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Material3SettingsGroup(scrollState = scrollState, 
-            title = stringResource(R.string.app_updates_title),
-            items = listOf(
-                Material3SettingsItem(
-    isHighlighted = (highlightKey == stringResource(R.string.system_update)),
-                    icon = painterResource(R.drawable.update),
-                    title = { Text(stringResource(R.string.system_update)) },
-                    description = {
-                        if (isUpdateAvailable) {
-                            Text(
-                                text = stringResource(R.string.update_available),
-                                color = MaterialTheme.colorScheme.error
-                            )
-                        } else {
-                            Text(stringResource(R.string.app_update_uptodate))
-                        }
-                    },
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://echomusic.fun"))
-                        context.startActivity(intent)
-                    }
-                ),
-                Material3SettingsItem(
-    isHighlighted = (highlightKey == stringResource(R.string.version, BuildConfig.VERSION_NAME)),
-                    icon = painterResource(R.drawable.info),
-                    title = {
-                        Text(stringResource(R.string.version, BuildConfig.VERSION_NAME))
-                    }
-                ),
-                
-                Material3SettingsItem(
-    isHighlighted = (highlightKey == stringResource(R.string.auto_update_check)),
-                    icon = painterResource(R.drawable.update),
-                    title = { Text(stringResource(R.string.auto_update_check)) },
-                    description = { Text(stringResource(R.string.auto_update_check_subtitle)) },
-                    trailingContent = {
-                        Switch(
-                            checked = autoUpdateEnabled,
-                            onCheckedChange = { enabled ->
-                                autoUpdateEnabled = enabled
-                                saveAutoUpdateCheckSetting(context, enabled)
-                                if (!enabled) {
-                                    saveUpdateAvailableState(context, false)
-                                }
-                            },
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (autoUpdateEnabled) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = {
-                        autoUpdateEnabled = !autoUpdateEnabled
-                        saveAutoUpdateCheckSetting(context, autoUpdateEnabled)
-                        if (!autoUpdateEnabled) {
-                            saveUpdateAvailableState(context, false)
-                        }
-                    }
-                ),
-
-                Material3SettingsItem(
-    isHighlighted = (highlightKey == stringResource(R.string.update_notifications)),
-                    icon = painterResource(R.drawable.notification),
-                    title = { Text(stringResource(R.string.update_notifications)) },
-                    description = { Text(stringResource(R.string.update_notifications_subtitle)) },
-                    trailingContent = {
-                        Switch(
-                            checked = updateNotificationsEnabled,
-                            onCheckedChange = { enabled ->
-                                updateNotificationsEnabled = enabled
-                                saveUpdateNotificationsSetting(context, enabled)
-                            },
-                            thumbContent = {
-                                Icon(
-                                    painter = painterResource(
-                                        id = if (updateNotificationsEnabled) R.drawable.check else R.drawable.close
-                                    ),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(SwitchDefaults.IconSize)
-                                )
-                            }
-                        )
-                    },
-                    onClick = {
-                        updateNotificationsEnabled = !updateNotificationsEnabled
-                        saveUpdateNotificationsSetting(context, updateNotificationsEnabled)
-                    }
-                ),
-
-
-
-
-
-
-            )
-        )
-        
-        
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Material3SettingsGroup(scrollState = scrollState, 
-            title = stringResource(R.string.commits),
-            items = listOf(
-                Material3SettingsItem(
-    isHighlighted = (highlightKey == stringResource(R.string.commits)),
-                    icon = painterResource(R.drawable.commit),
-                    title = { Text(stringResource(R.string.commits)) },
-                    description = { Text(stringResource(R.string.view_commit_history)) },
-                    onClick = { navController.navigate("settings/commits") }
-                )
-            )
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        Material3SettingsGroup(scrollState = scrollState, 
-            title = "Upcoming Update",
-            items = listOf(
-                Material3SettingsItem(
-                    isHighlighted = false,
-                    icon = painterResource(R.drawable.update),
-                    title = { Text(upcomingUpdate?.version ?: "Next Release") },
-                    description = {
-                        if (isLoadingUpcoming) {
-                            Text("Fetching upcoming update info...")
-                        } else if (upcomingUpdate != null) {
-                            Text("Release Date: ${upcomingUpdate!!.releaseDate}\nTap to view details")
-                        } else {
-                            Text("Failed to load upcoming update.")
-                        }
-                    },
-                    onClick = {
-                        if (upcomingUpdate != null) {
-                            showUpcomingDialog = true
-                        }
-                    }
-                )
-            )
-        )
-
-        if (showUpcomingDialog && upcomingUpdate != null) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showUpcomingDialog = false },
-                title = { Text(upcomingUpdate!!.version) },
-                text = {
-                    Column(modifier = Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
-                        Text("Release Date: ${upcomingUpdate!!.releaseDate}", style = MaterialTheme.typography.bodyLarge)
-                        Spacer(Modifier.height(8.dp))
-                        
-                        if (upcomingUpdate!!.features.isNotEmpty()) {
-                            Text("Features:", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                            upcomingUpdate!!.features.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        
-                        if (upcomingUpdate!!.bugFixes.isNotEmpty()) {
-                            Text("Bug Fixes:", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                            upcomingUpdate!!.bugFixes.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        
-                        if (upcomingUpdate!!.contributors.isNotEmpty()) {
-                            Text("Contributors:", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-                            upcomingUpdate!!.contributors.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
-                        }
-                    }
-                },
-                confirmButton = {
-                    androidx.compose.material3.TextButton(onClick = { showUpcomingDialog = false }) {
-                        Text(stringResource(android.R.string.ok))
-                    }
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-    
-        Spacer(Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom)))
-    }
-
-    TopAppBar(
-        title = { Text(stringResource(R.string.update_settings_title)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain
-            ) {
-                Icon(
-                    painterResource(R.drawable.arrow_back),
-                    contentDescription = null
-                )
-            }
-        }
+  Column(
+    Modifier.windowInsetsPadding(
+        LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal),
+      )
+      .verticalScroll(scrollState)
+      .padding(horizontal = 16.dp),
+  ) {
+    Spacer(
+      Modifier.windowInsetsPadding(
+        LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top),
+      ),
     )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Material3SettingsGroup(
+      scrollState = scrollState,
+      title = stringResource(R.string.app_updates_title),
+      items =
+        listOf(
+          Material3SettingsItem(
+            isHighlighted = (highlightKey == stringResource(R.string.system_update)),
+            icon = painterResource(R.drawable.update),
+            title = { Text(stringResource(R.string.system_update)) },
+            description = {
+              if (isUpdateAvailable) {
+                Text(
+                  text = "New update is available",
+                  color = androidx.compose.ui.graphics.Color.Red,
+                )
+              } else {
+                Text(stringResource(R.string.version, BuildConfig.VERSION_NAME))
+              }
+            },
+            onClick = {
+              context.safeOpenUri("https://echomusic.fun")
+            },
+          ),
+        ),
+    )
+
+    Text(
+      text =
+        "To download updates, you will be redirected to our official site containing ads. This helps fund the app's development. Thank you for your support!",
+      style = MaterialTheme.typography.bodySmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+      modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+    )
+
+    releaseNotes?.let { notes ->
+      echo.music.iad1tya.ui.component.PreferenceGroupTitle(title = "What's New")
+      androidx.compose.material3.Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+        colors =
+          androidx.compose.material3.CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+          ),
+        elevation = androidx.compose.material3.CardDefaults.cardElevation(defaultElevation = 0.dp),
+      ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+          val (effectiveDescription, effectiveSections) =
+            remember(notes) { parseMarkdownToSections(notes) }
+
+          if (!effectiveDescription.isNullOrBlank()) {
+            Text(
+              text = parseSimpleMarkdown(effectiveDescription, MaterialTheme.colorScheme.primary),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(bottom = 8.dp),
+            )
+          }
+
+          if (effectiveSections.isNotEmpty()) {
+            effectiveSections.forEachIndexed { sectionIndex, section ->
+              if (section.title.isNotBlank()) {
+                Text(
+                  text = parseSimpleMarkdown(section.title, MaterialTheme.colorScheme.primary),
+                  style = MaterialTheme.typography.titleSmall,
+                  fontWeight = FontWeight.Bold,
+                  color = MaterialTheme.colorScheme.primary,
+                  modifier =
+                    Modifier.padding(
+                      top =
+                        if (sectionIndex == 0 && effectiveDescription.isNullOrBlank()) 0.dp
+                        else 10.dp,
+                      bottom = 4.dp,
+                    ),
+                )
+              }
+              section.items.forEach { item ->
+                if (item.isNotBlank()) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
+                    Text(
+                      text = "•",
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.primary,
+                      fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                      text = parseSimpleMarkdown(item.trim(), MaterialTheme.colorScheme.primary),
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      modifier = Modifier.weight(1f),
+                    )
+                  }
+                }
+              }
+            }
+          } else if (effectiveDescription.isNullOrBlank()) {
+            Text(
+              text = parseSimpleMarkdown(notes, MaterialTheme.colorScheme.primary),
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        }
+      }
+      Spacer(modifier = Modifier.height(16.dp))
+    }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    Spacer(
+      Modifier.windowInsetsPadding(
+        LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom),
+      ),
+    )
+  }
+
+  TopAppBar(
+    title = { Text(stringResource(R.string.update_settings_title)) },
+    navigationIcon = {
+      IconButton(onClick = navController::navigateUp, onLongClick = navController::backToMain) {
+        Icon(painterResource(R.drawable.arrow_back), contentDescription = null)
+      }
+    },
+  )
 }

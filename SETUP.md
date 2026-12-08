@@ -14,7 +14,7 @@ This document provides instructions for setting up the Echo Music project for de
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/iad1tya/Echo-Music.git
+git clone https://github.com/EchoMusicApp/Echo-Music.git
 cd Echo-Music
 ```
 
@@ -74,7 +74,7 @@ KEY_PASSWORD=your_key_password
 
 Open the project in Android Studio or build from the command line.
 
-Echo Music now ships a single **GMS** build variant (with Google Cast support). The previous FOSS (no Google Play Services) variant has been removed.
+Echo Music builds as a **GMS** variant with Cast and Firebase support.
 
 ```bash
 # Debug build

@@ -34,3 +34,11 @@ lastfm-empty/build/
 
 # Logs
 *.log
+
+# Reference source repositories (never commit)
+BitChord-main/
+ArchiveTune-main/
+PixelMusic-main/
+
+# Local source archive (never commit)
+*neosic*source*.zip
