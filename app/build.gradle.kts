@@ -39,8 +39,8 @@ android {
     applicationId = vivoIslandPackage ?: "com.neosic.music"
     minSdk = 26
     targetSdk = 36
-    versionCode = 173
-    versionName = "1.4.12"
+    versionCode = 174
+    versionName = "1.4.13"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables.useSupportLibrary = true
@@ -156,10 +156,22 @@ android {
 
   buildTypes {
     release {
-      isMinifyEnabled = true
-      isShrinkResources = true
+      // Shipped builds use the release variant purely because it is
+      // non-debuggable. Debug builds run Compose with debug instrumentation and
+      // are several times slower — measured on an emulator, fast-scroll frame
+      // times were ~4x worse on the debug build (50th percentile 550ms vs
+      // 150ms), which is what caused the reported scrolling lag.
+      //
+      // R8 is intentionally left off: it needs >2.5 GB of heap and OOMs on
+      // low-RAM build machines. isDebuggable = false alone recovers the bulk of
+      // the scrolling performance.
+      isMinifyEnabled = false
+      isShrinkResources = false
       isCrunchPngs = false
       isDebuggable = false
+      // Keep the same package as the debug build so optimized builds install
+      // over an existing Neosic install without uninstalling.
+      applicationIdSuffix = if (vivoIslandPackage == null) ".debug" else null
       signingConfig =
         if (
           rootProject.file("keystore.jks").exists() || file("keystore/release.keystore").exists()

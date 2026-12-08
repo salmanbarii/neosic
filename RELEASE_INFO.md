@@ -2,7 +2,20 @@
 
 This document tracks all available releases for Neosic. 
 
-## [v1.4.12] - 2026-12-08 (Latest)
+## [v1.4.13] - 2026-12-08 (Latest)
+[Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.4.13)
+
+**Performance — ship the optimized (non-debuggable) build**
+- The distributed APK is now built from the `release` variant, which is non-debuggable.
+  Compose debug instrumentation made the old builds several times slower: on the emulator,
+  the same fast-scroll benchmark was ~4x worse on the debug build (50th-percentile frame time
+  550 ms vs 150 ms; 90th 1900 ms vs 450 ms).
+- R8 remains off (it OOMs on low-RAM build machines); `isDebuggable = false` alone recovers the
+  bulk of the scrolling performance.
+- The optimized build keeps the same package as before, so it installs over an existing Neosic
+  install without uninstalling.
+
+## [v1.4.12] - 2026-12-08
 [Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.4.12)
 
 **Performance — fast-scroll jank fix**

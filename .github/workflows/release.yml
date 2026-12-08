@@ -68,13 +68,13 @@ jobs:
           fi
 
       - name: Build universal APK
-        run: ./gradlew :app:assembleUniversalGmsDebug --console=plain
+        run: ./gradlew :app:assembleUniversalGmsRelease --console=plain
 
       - name: Collect APK
         id: apk
         run: |
           TAG="${{ steps.tag.outputs.name }}"
-          SRC=$(find app/build/outputs/apk/universalGms/debug -name '*.apk' | head -1)
+          SRC=$(find app/build/outputs/apk/universalGms/release -name '*.apk' | head -1)
           if [ -z "$SRC" ]; then echo "No APK produced"; exit 1; fi
           mkdir -p dist
           OUT="dist/Neosic-${TAG}-universal.apk"
