@@ -39,8 +39,8 @@ android {
     applicationId = vivoIslandPackage ?: "com.neosic.music"
     minSdk = 26
     targetSdk = 36
-    versionCode = 172
-    versionName = "1.4.11"
+    versionCode = 173
+    versionName = "1.4.12"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     vectorDrawables.useSupportLibrary = true
@@ -229,6 +229,15 @@ android {
       excludes += "META-INF/DEPENDENCIES"
     }
   }
+}
+
+// Mark immutable network DTOs from non-Compose modules as stable so list items
+// built from them can be skipped during recomposition (fast-scroll win on
+// Home/Search/Library/Album/Artist).
+composeCompiler {
+  stabilityConfigurationFiles.add(
+    rootProject.layout.projectDirectory.file("compose_stability_config.conf")
+  )
 }
 
 protobuf {

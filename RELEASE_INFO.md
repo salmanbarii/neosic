@@ -2,7 +2,19 @@
 
 This document tracks all available releases for Neosic. 
 
-## [v1.4.11] - 2026-12-08 (Latest)
+## [v1.4.12] - 2026-12-08 (Latest)
+[Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.4.12)
+
+**Performance — fast-scroll jank fix**
+- Restored the Compose stability configuration (`compose_stability_config.conf`) that the upstream
+  merge had dropped. It marks the immutable `:innertube` item models (`YTItem`, `SongItem`,
+  `AlbumItem`, `PlaylistItem`, `ArtistItem`, `Artist`, `Album`) as stable so Compose can skip
+  unchanged list rows during scrolling instead of recomposing them. This is the main fix for the
+  laggy fast-scroll on Home, Search, Library, Album and Artist screens.
+- Restored `distinctUntilChanged()` on `DownloadUtil.getDownload()` so unrelated download-progress
+  ticks no longer invalidate every visible list item.
+
+## [v1.4.11] - 2026-12-08
 [Download on GitHub](https://github.com/salmanbarii/neosic/releases/tag/v1.4.11)
 
 Merged the latest upstream Echo Music codebase (v1.4.11, 718 commits ahead of the previous
